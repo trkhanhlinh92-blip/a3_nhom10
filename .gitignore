@@ -1,0 +1,13 @@
+*.exe
+*.o
+*.obj
+*.out
+phonggym
+.vscode/
+.idea/
+*.layout
+*.depend
+Makefile.win
+.DS_Store
+Thumbs.db
+~$*.docx
