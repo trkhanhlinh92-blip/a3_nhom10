@@ -2,6 +2,7 @@
 #include "TienIch.h"
 
 #include <cctype>
+#include <exception>
 #include <iostream>
 #include <string>
 
@@ -16,9 +17,9 @@ std::string vietHoa(std::string s) {
 
 void chonThongTinGoiVaKM(int& loaiGoi, int& thamSo, std::string& maTu, int& maKM) {
     std::cout << "Chon loai goi tap:\n"
-              << "  1. Goi Thang (500.000 VND/thang)\n"
-              << "  2. Goi Nam Tieu Chuan (Giam 15% + Xong hoi)\n"
-              << "  3. Goi Nam VIP (Goi Nam + HLV ca nhan + Tu rieng)\n"
+              << "  1. Goi Thang (400.000 VND/thang)\n"
+              << "  2. Goi Nam (3.600.000 VND/nam - giam 25% + Xong hoi)\n"
+              << "  3. Goi Nam VIP (6.000.000 VND/nam - Goi Nam + HLV + Tu rieng)\n"
               << "  4. Goi Theo Buoi (60.000 VND/buoi, han 60 ngay)\n";
     loaiGoi = nhapSoNguyen("Nhap loai goi (1-4): ", 1, 4);
 
@@ -26,7 +27,10 @@ void chonThongTinGoiVaKM(int& loaiGoi, int& thamSo, std::string& maTu, int& maKM
     maTu.clear();
     if (loaiGoi == 1) {
         thamSo = nhapSoNguyen("Nhap so thang dang ky (1-11): ", 1, 11);
+    } else if (loaiGoi == 2) {
+        thamSo = nhapSoNguyen("Nhap so nam dang ky (1-5): ", 1, 5);
     } else if (loaiGoi == 3) {
+        thamSo = nhapSoNguyen("Nhap so nam dang ky (1-5): ", 1, 5);
         maTu = vietHoa(nhapChuoiKhongRong("Nhap ma tu do rieng cap cho VIP (vd: T02): "));
     } else if (loaiGoi == 4) {
         thamSo = nhapSoNguyen("Nhap so buoi mua (1-50): ", 1, 50);
@@ -34,9 +38,9 @@ void chonThongTinGoiVaKM(int& loaiGoi, int& thamSo, std::string& maTu, int& maKM
 
     std::cout << "Chon chuong trinh khuyen mai:\n"
               << "  0. Khong ap dung\n"
-              << "  1. Gia han som (Giam 10% - chi ap dung khi gia han truoc/dung han)\n"
-              << "  2. Gioi thieu ban moi (Giam 15%)\n"
-              << "  3. Uu dai sinh vien (Giam 20% - chi danh cho sinh vien)\n";
+              << "  1. Gia han som (giam 10% - chi khi gia han truoc ngay het han)\n"
+              << "  2. Gioi thieu ban (giam 150.000 VND)\n"
+              << "  3. Uu dai sinh vien (giam 15% - chi danh cho sinh vien)\n";
     maKM = nhapSoNguyen("Nhap ma khuyen mai (0-3): ", 0, 3);
 }
 
@@ -78,13 +82,15 @@ void xuLyVaoCong(PhongGym& gym) {
     std::string maHV = vietHoa(nhapChuoiKhongRong("Quet ma the hoi vien: "));
     NgayThang ngayHienTai = nhapNgay("Nhap ngay hien tai:");
     std::cout << "Chon dich vu muon su dung:\n"
-              << "  1. TapGym (Khu tap co ban)\n"
-              << "  2. XongHoi (Phong xong hoi)\n"
-              << "  3. TuRieng (Tu do rieng VIP)\n";
-    int chonDV = nhapSoNguyen("Nhap dich vu (1-3): ", 1, 3);
-    std::string tenDV = (chonDV == 1) ? "TapGym"
-                       : (chonDV == 2) ? "XongHoi"
-                                       : "TuRieng";
+              << "  1. CO_BAN (Khu vuc co ban: may tap, cardio)\n"
+              << "  2. XONG_HOI (Phong xong hoi)\n"
+              << "  3. HLV (Huan luyen vien ca nhan)\n"
+              << "  4. TU_RIENG (Tu do rieng VIP)\n";
+    int chonDV = nhapSoNguyen("Nhap dich vu (1-4): ", 1, 4);
+    std::string tenDV = (chonDV == 1) ? "CO_BAN"
+                       : (chonDV == 2) ? "XONG_HOI"
+                       : (chonDV == 3) ? "HLV"
+                                       : "TU_RIENG";
 
     gym.kiemTraVaoCong(maHV, ngayHienTai, tenDV);
 }
@@ -115,7 +121,7 @@ void xuLyBaoCaoDoanhThu(PhongGym& gym) {
 void xuLyHoiVienSapHetHan(PhongGym& gym) {
     std::cout << "\n--- 6. DANH SACH HOI VIEN SAP HET HAN ---\n";
     NgayThang ngayHienTai = nhapNgay("Nhap ngay kiem tra hien tai:");
-    int nguong = nhapSoNguyen("So ngay canh bao truoc (1-60, mac dinh 7): ", 1, 60);
+    int nguong = nhapSoNguyen("So ngay canh bao truoc (1-60, goi y 7): ", 1, 60);
     gym.danhSachSapHetHan(ngayHienTai, nguong);
 }
 
@@ -141,18 +147,22 @@ int main() {
     while (true) {
         inMenu();
         int chon = nhapSoNguyen("Chon chuc nang (0-6): ", 0, 6);
-        switch (chon) {
-            case 1: xuLyDangKy(gym); break;
-            case 2: xuLyGiaHan(gym); break;
-            case 3: xuLyVaoCong(gym); break;
-            case 4: xuLyDatLichHLV(gym); break;
-            case 5: xuLyBaoCaoDoanhThu(gym); break;
-            case 6: xuLyHoiVienSapHetHan(gym); break;
-            case 0:
-                std::cout << "Da thoat chuong trinh.\n";
-                return 0;
-            default:
-                break;
+        try {
+            switch (chon) {
+                case 1: xuLyDangKy(gym); break;
+                case 2: xuLyGiaHan(gym); break;
+                case 3: xuLyVaoCong(gym); break;
+                case 4: xuLyDatLichHLV(gym); break;
+                case 5: xuLyBaoCaoDoanhThu(gym); break;
+                case 6: xuLyHoiVienSapHetHan(gym); break;
+                case 0:
+                    std::cout << "Da thoat chuong trinh.\n";
+                    return 0;
+                default:
+                    break;
+            }
+        } catch (const std::exception& e) {
+            std::cout << "\n[LOI] " << e.what() << "\n";
         }
     }
 }
