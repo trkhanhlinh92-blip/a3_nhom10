@@ -1,0 +1,24 @@
+name: Build C++17
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Compile with g++ (C++17)
+        run: g++ -std=c++17 -Wall -Wextra -Iinclude main.cpp src/*.cpp -o phonggym
+
+      - name: Smoke test (exit cleanly with menu 0)
+        run: printf "0\n" | ./phonggym
