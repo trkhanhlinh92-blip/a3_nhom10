@@ -1,127 +1,122 @@
 #include "PhongGym.h"
 #include "TienIch.h"
 
+#include <cctype>
 #include <iostream>
 #include <string>
 
 namespace {
 
-void inDanhSachLoaiGoi() {
-    std::cout << "  1. Goi thang\n"
-              << "  2. Goi nam\n"
-              << "  3. Goi nam VIP (kem tu do ca nhan)\n"
-              << "  4. Goi theo buoi\n";
-}
-
-void inDanhSachKhuyenMai() {
-    std::cout << "  0. Khong giam\n"
-              << "  1. Giam gia han som (chi ap dung khi gia han)\n"
-              << "  2. Giam gioi thieu ban\n"
-              << "  3. Giam sinh vien\n";
-}
-
-void nhapThongTinGoi(int& loaiGoi, int& thamSoGoi, std::string& maTu) {
-    inDanhSachLoaiGoi();
-    loaiGoi = nhapSoNguyen("Chon loai goi (1-4): ", 1, 4);
-    maTu.clear();
-
-    if (loaiGoi == 1) {
-        thamSoGoi = nhapSoNguyen("Nhap so thang (1-11): ", 1, 11);
-    } else if (loaiGoi == 2) {
-        thamSoGoi = nhapSoNguyen("Nhap so nam (1-5): ", 1, 5);
-    } else if (loaiGoi == 3) {
-        thamSoGoi = nhapSoNguyen("Nhap so nam VIP (1-5): ", 1, 5);
-        maTu = vietHoa(nhapChuoi("Nhap ma tu do ca nhan (vd: T01): ", false));
-    } else {
-        thamSoGoi = nhapSoNguyen("Nhap so buoi tap (1-100): ", 1, 100);
+std::string vietHoa(std::string s) {
+    for (char& c : s) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     }
+    return s;
+}
+
+void chonThongTinGoiVaKM(int& loaiGoi, int& thamSo, std::string& maTu, int& maKM) {
+    std::cout << "Chon loai goi tap:\n"
+              << "  1. Goi Thang (500.000 VND/thang)\n"
+              << "  2. Goi Nam Tieu Chuan (Giam 15% + Xong hoi)\n"
+              << "  3. Goi Nam VIP (Goi Nam + HLV ca nhan + Tu rieng)\n"
+              << "  4. Goi Theo Buoi (60.000 VND/buoi, han 60 ngay)\n";
+    loaiGoi = nhapSoNguyen("Nhap loai goi (1-4): ", 1, 4);
+
+    thamSo = 1;
+    maTu.clear();
+    if (loaiGoi == 1) {
+        thamSo = nhapSoNguyen("Nhap so thang dang ky (1-11): ", 1, 11);
+    } else if (loaiGoi == 3) {
+        maTu = vietHoa(nhapChuoiKhongRong("Nhap ma tu do rieng cap cho VIP (vd: T02): "));
+    } else if (loaiGoi == 4) {
+        thamSo = nhapSoNguyen("Nhap so buoi mua (1-50): ", 1, 50);
+    }
+
+    std::cout << "Chon chuong trinh khuyen mai:\n"
+              << "  0. Khong ap dung\n"
+              << "  1. Gia han som (Giam 10% - chi ap dung khi gia han truoc/dung han)\n"
+              << "  2. Gioi thieu ban moi (Giam 15%)\n"
+              << "  3. Uu dai sinh vien (Giam 20% - chi danh cho sinh vien)\n";
+    maKM = nhapSoNguyen("Nhap ma khuyen mai (0-3): ", 0, 3);
 }
 
 void xuLyDangKy(PhongGym& gym) {
-    std::cout << "\n--- DANG KY HOI VIEN MOI ---\n";
-    std::string maHV = vietHoa(nhapChuoi("Ma hoi vien (vd: HV04): ", false));
-    std::string hoTen = nhapChuoi("Ho ten: ", false);
-    std::string sdt = nhapChuoi("So dien thoai: ", false);
+    std::cout << "\n--- 1. DANG KY HOI VIEN VA GOI TAP ---\n";
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien (vd: HV05): "));
+    std::string hoTen = nhapChuoiKhongRong("Nhap ho ten hoi vien: ");
+    std::string sdt = nhapChuoiKhongRong("Nhap so dien thoai: ");
     bool laSV = nhapCoKhong("La sinh vien? (Y/N): ");
-    NgayThang ngayDK = nhapNgay("Ngay dang ky (dd/mm/yyyy): ");
+    NgayThang ngayDK = nhapNgay("Nhap ngay dang ky:");
 
     int loaiGoi = 1;
-    int thamSoGoi = 1;
+    int thamSo = 1;
+    int maKM = 0;
     std::string maTu;
-    nhapThongTinGoi(loaiGoi, thamSoGoi, maTu);
+    chonThongTinGoiVaKM(loaiGoi, thamSo, maTu, maKM);
 
-    inDanhSachKhuyenMai();
-    int maKM = nhapSoNguyen("Chon ma khuyen mai (0-3): ", 0, 3);
-
-    gym.dangKyHoiVien(maHV, hoTen, sdt, laSV, ngayDK, loaiGoi, thamSoGoi, maTu, maKM);
+    gym.dangKyHoiVien(maHV, hoTen, sdt, laSV, ngayDK, loaiGoi, thamSo, maTu, maKM);
 }
 
 void xuLyGiaHan(PhongGym& gym) {
-    std::cout << "\n--- GIA HAN GOI TAP ---\n";
+    std::cout << "\n--- 2. GIA HAN GOI TAP ---\n";
     gym.hienThiDanhSachHoiVien();
-
-    std::string maHV = vietHoa(nhapChuoi("Nhap ma hoi vien can gia han: ", false));
-    NgayThang ngayGH = nhapNgay("Ngay gia han (dd/mm/yyyy): ");
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien can gia han: "));
+    NgayThang ngayGH = nhapNgay("Nhap ngay thuc hien gia han:");
 
     int loaiGoi = 1;
-    int thamSoGoi = 1;
+    int thamSo = 1;
+    int maKM = 0;
     std::string maTu;
-    nhapThongTinGoi(loaiGoi, thamSoGoi, maTu);
+    chonThongTinGoiVaKM(loaiGoi, thamSo, maTu, maKM);
 
-    inDanhSachKhuyenMai();
-    int maKM = nhapSoNguyen("Chon ma khuyen mai (0-3): ", 0, 3);
-
-    gym.giaHanGoi(maHV, ngayGH, loaiGoi, thamSoGoi, maTu, maKM);
+    gym.giaHanGoi(maHV, ngayGH, loaiGoi, thamSo, maTu, maKM);
 }
 
-void xuLyVaoCong(const PhongGym& gym) {
-    std::cout << "\n--- KIEM TRA VAO CONG / DICH VU ---\n";
+void xuLyVaoCong(PhongGym& gym) {
+    std::cout << "\n--- 3. KIEM TRA QUET THE VAO CONG ---\n";
     gym.hienThiDanhSachHoiVien();
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Quet ma the hoi vien: "));
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay hien tai:");
+    std::cout << "Chon dich vu muon su dung:\n"
+              << "  1. TapGym (Khu tap co ban)\n"
+              << "  2. XongHoi (Phong xong hoi)\n"
+              << "  3. TuRieng (Tu do rieng VIP)\n";
+    int chonDV = nhapSoNguyen("Nhap dich vu (1-3): ", 1, 3);
+    std::string tenDV = (chonDV == 1) ? "TapGym"
+                       : (chonDV == 2) ? "XongHoi"
+                                       : "TuRieng";
 
-    std::string maHV = vietHoa(nhapChuoi("Nhap ma hoi vien: ", false));
-    NgayThang ngayHT = nhapNgay("Ngay kiem tra (dd/mm/yyyy): ");
-
-    std::cout << "  1. Tap thuong (TAP_THUONG)\n"
-              << "  2. Xong hoi (XONG_HOI)\n"
-              << "  3. Tu do VIP (TU_DO)\n";
-    int chonDV = nhapSoNguyen("Chon dich vu (1-3): ", 1, 3);
-    std::string dichVu = (chonDV == 1) ? "TAP_THUONG"
-                        : (chonDV == 2) ? "XONG_HOI"
-                                        : "TU_DO";
-
-    gym.kiemTraVaoCong(maHV, ngayHT, dichVu);
+    gym.kiemTraVaoCong(maHV, ngayHienTai, tenDV);
 }
 
-void xuLyDatLich(PhongGym& gym) {
-    std::cout << "\n--- DAT LICH HUAN LUYEN VIEN (HLV) ---\n";
+void xuLyDatLichHLV(PhongGym& gym) {
+    std::cout << "\n--- 4. DAT LICH HUAN LUYEN VIEN CA NHAN ---\n";
     gym.hienThiDanhSachHoiVien();
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien: "));
     gym.hienThiDanhSachHLV();
-
-    std::string maHV = vietHoa(nhapChuoi("Nhap ma hoi vien: ", false));
-    std::string maHLV = vietHoa(nhapChuoi("Nhap ma HLV: ", false));
-    NgayThang ngayTap = nhapNgay("Ngay tap (dd/mm/yyyy): ");
-
-    std::cout << "  1. SANG\n"
-              << "  2. CHIEU\n"
-              << "  3. TOI\n";
-    int chonCa = nhapSoNguyen("Chon ca tap (1-3): ", 1, 3);
-    std::string caTap = (chonCa == 1) ? "SANG"
-                       : (chonCa == 2) ? "CHIEU"
-                                       : "TOI";
+    std::string maHLV = vietHoa(nhapChuoiKhongRong("Nhap ma HLV muon dat (vd: HLV01): "));
+    NgayThang ngayTap = nhapNgay("Nhap ngay tap:");
+    std::cout << "Chon ca tap:\n"
+              << "  1. Sang (07:00 - 09:00)\n"
+              << "  2. Chieu (14:00 - 16:00)\n"
+              << "  3. Toi (18:00 - 20:00)\n";
+    int chonCa = nhapSoNguyen("Nhap ca tap (1-3): ", 1, 3);
+    std::string caTap = (chonCa == 1) ? "Sang (07:00 - 09:00)"
+                       : (chonCa == 2) ? "Chieu (14:00 - 16:00)"
+                                       : "Toi (18:00 - 20:00)";
 
     gym.datLichHLV(maHV, maHLV, ngayTap, caTap);
 }
 
-void xuLyBaoCaoDoanhThu(const PhongGym& gym) {
-    std::cout << "\n--- BAO CAO DOANH THU ---\n";
+void xuLyBaoCaoDoanhThu(PhongGym& gym) {
     gym.baoCaoDoanhThu();
 }
 
-void xuLySapHetHan(const PhongGym& gym) {
-    std::cout << "\n--- DANH SACH HOI VIEN SAP HET HAN ---\n";
-    NgayThang ngayHT = nhapNgay("Ngay moc kiem tra (dd/mm/yyyy): ");
-    int nguong = nhapSoNguyen("So ngay canh bao truoc (1-60): ", 1, 60);
-    gym.danhSachSapHetHan(ngayHT, nguong);
+void xuLyHoiVienSapHetHan(PhongGym& gym) {
+    std::cout << "\n--- 6. DANH SACH HOI VIEN SAP HET HAN ---\n";
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay kiem tra hien tai:");
+    int nguong = nhapSoNguyen("So ngay canh bao truoc (1-60, mac dinh 7): ", 1, 60);
+    gym.danhSachSapHetHan(ngayHienTai, nguong);
 }
 
 void inMenu() {
@@ -130,10 +125,10 @@ void inMenu() {
               << "========================================\n"
               << "  1. Dang ky hoi vien moi\n"
               << "  2. Gia han goi tap\n"
-              << "  3. Kiem tra vao cong / dich vu\n"
-              << "  4. Dat lich HLV (kiem tra trung ca)\n"
+              << "  3. Kiem tra quet the vao cong\n"
+              << "  4. Dat lich HLV ca nhan\n"
               << "  5. Bao cao doanh thu\n"
-              << "  6. Danh sach sap het han\n"
+              << "  6. Danh sach hoi vien sap het han\n"
               << "  0. Thoat\n"
               << "========================================\n";
 }
@@ -150,9 +145,9 @@ int main() {
             case 1: xuLyDangKy(gym); break;
             case 2: xuLyGiaHan(gym); break;
             case 3: xuLyVaoCong(gym); break;
-            case 4: xuLyDatLich(gym); break;
+            case 4: xuLyDatLichHLV(gym); break;
             case 5: xuLyBaoCaoDoanhThu(gym); break;
-            case 6: xuLySapHetHan(gym); break;
+            case 6: xuLyHoiVienSapHetHan(gym); break;
             case 0:
                 std::cout << "Da thoat chuong trinh.\n";
                 return 0;
