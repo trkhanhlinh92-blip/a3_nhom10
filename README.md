@@ -64,7 +64,7 @@ a3_nhom10/
 │   ├── QuyTacGiamGia.cpp
 │   └── TienIch.cpp
 ├── tests/
-│   └── CA_KIEM_THU.md     # Bang 24 ca kiem thu (thuong, bien, loi)
+│   └── CA_KIEM_THU.md     # Bang 28 ca kiem thu (thuong, bien, loi)
 ├── .gitignore
 ├── AI_LOG.md              # Nhat ky su dung AI
 ├── Makefile               # Lenh rut gon: make, make run, make clean
@@ -83,6 +83,9 @@ a3_nhom10/
 - `6.` Danh sach hoi vien sap het han theo nguong ngay
 - `0.` Thoat chuong trinh
 
+- Khi goi cu con dung duoc: khong cho doi sang goi thap hon (Theo buoi < Thang < Nam < Nam VIP); goi theo buoi phai dung het roi moi mua them.
+- Khong dat lich HLV cho ngay truoc ngay hien tai.
+  
 ### Bang gia goi tap va quyen loi
 | Ma loai | Ten goi | Don gia | Quyen loi dich vu |
 | :---: | :--- | :--- | :--- |
