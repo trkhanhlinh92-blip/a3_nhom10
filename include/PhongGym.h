@@ -50,7 +50,8 @@ public:
                         const std::string& dichVuSuDung);
 
     void datLichHLV(const std::string& maHV, const std::string& maHLV,
-                    const NgayThang& ngayTap, const std::string& caTap);
+                    const NgayThang& ngayTap, const std::string& caTap,
+                    const NgayThang& ngayHienTai);
 
     void baoCaoDoanhThu() const;
     void danhSachSapHetHan(const NgayThang& ngayHienTai, int nguongNgay = 7) const;
