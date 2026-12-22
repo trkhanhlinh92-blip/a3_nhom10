@@ -153,7 +153,19 @@ void PhongGym::giaHanGoi(const std::string& maHV, const NgayThang& ngayGiaHan,
 
     auto goiMoi = GoiFactory::taoGoi(loaiGoi, thamSoGoi, maTu);
     setChienLuocGiamGia(QuyTacGiamGia::taoQuyTac(maKhuyenMai));
-
+    // Goi cu con dung duoc thi khong cho thay bang goi lam mat quyen loi da mua
+    const GoiTap* goiCu = hv->getGoiHienTai();
+    bool goiCuConDung = goiCu != nullptr && hv->conHanVaoNgay(ngayGiaHan) && goiCu->conBuoi();
+    if (goiCuConDung && goiMoi->capDo() < goiCu->capDo()) {
+        throw std::runtime_error(goiCu->getTenGoi() + " con han den " +
+                                 hv->getNgayHetHan().toString() +
+                                 ", khong the doi sang goi thap hon. Hay gia han sau ngay nay!");
+    }
+    if (goiCuConDung && goiCu->capDo() == 0 && goiMoi->capDo() == 0) {
+        throw std::runtime_error("Con " + std::to_string(goiCu->getSoBuoiConLai()) +
+                                 " buoi chua dung, hay dung het roi mua them!");
+    }
+    int soBuoiBiHuy = (goiCuConDung && goiCu->capDo() == 0) ? goiCu->getSoBuoiConLai() : 0;
     double giaGoc = goiMoi->giaGoi();
     double giamStrategy = chienLuocGiamGia->tinhTienGiam(giaGoc);
     double giamThanThiet = giaGoc * hv->tiLeGiamThanThiet();
@@ -184,6 +196,10 @@ void PhongGym::giaHanGoi(const std::string& maHV, const NgayThang& ngayGiaHan,
               << "  - Giam than thiet: " << giamThanThiet << " VND\n"
               << "  - Thanh tien     : " << thanhTien << " VND\n"
               << "  - Het han moi    : " << hetHanMoi << "\n";
+    if (soBuoiBiHuy > 0) {
+        std::cout << "  - Luu y          : " << soBuoiBiHuy
+                  << " buoi chua dung cua goi cu khong duoc bao luu\n";
+    }
 }
 
 void PhongGym::kiemTraVaoCong(const std::string& maHV, const NgayThang& ngayHienTai,
@@ -221,7 +237,12 @@ void PhongGym::kiemTraVaoCong(const std::string& maHV, const NgayThang& ngayHien
 }
 
 void PhongGym::datLichHLV(const std::string& maHV, const std::string& maHLV,
-                          const NgayThang& ngayTap, const std::string& caTap) {
+                          const NgayThang& ngayTap, const std::string& caTap,
+                          const NgayThang& ngayHienTai) {
+    if (ngayTap < ngayHienTai) {
+        throw std::invalid_argument("Khong the dat lich cho ngay da qua (" +
+                                    ngayTap.toString() + ")!");
+    }
     int idx = timChiSoHoiVien(maHV);
     if (idx == -1) {
         throw std::invalid_argument("Khong tim thay ma hoi vien '" + maHV + "'!");
