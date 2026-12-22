@@ -21,6 +21,8 @@ public:
     virtual bool choPhepDungDichVu(const std::string& dichVu) const = 0;
     virtual NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const = 0;
     virtual int soThangTichLuy() const = 0;
+    // Cap goi: 0=Theo buoi, 1=Thang, 2=Nam, 3=Nam VIP (dung khi gia han)
+    virtual int capDo() const = 0;
 
     // Goi theo thoi han mac dinh khong gioi han buoi
     virtual bool conBuoi() const { return true; }
@@ -43,7 +45,8 @@ public:
     std::string quyenLoi() const override;
     bool choPhepDungDichVu(const std::string& dichVu) const override;
     NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const override;
-    int soThangTichLuy() const override { return soThang; }
+    int soThangTichLuy() const override { return soThang; }    
+    int capDo() const override { return 1; }
 
 protected:
     GoiThang(std::string ten, double giaCB, int soThang);
@@ -56,6 +59,7 @@ protected:
 
 public:
     explicit GoiNam(int soNam = 1);
+    int capDo() const override { return 2; }
 
     double giaGoi() const override;
     std::string quyenLoi() const override;
@@ -71,7 +75,8 @@ private:
     std::string maTuRieng;
 
 public:
-    GoiNamVIP(int soNam, std::string maTu);
+    GoiNamVIP(int soNam, std::string maTu);    
+    int capDo() const override { return 3; }
 
     std::string getMaTuRieng() const { return maTuRieng; }
 
@@ -94,7 +99,8 @@ public:
     std::string quyenLoi() const override;
     bool choPhepDungDichVu(const std::string& dichVu) const override;
     NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const override;
-    int soThangTichLuy() const override { return 0; }
+    int soThangTichLuy() const override { return 0; }    
+    int capDo() const override { return 0; }
 
     bool conBuoi() const override { return soBuoiConLai > 0; }
     bool truMotBuoi() override;
