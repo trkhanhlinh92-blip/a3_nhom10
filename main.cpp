@@ -101,6 +101,7 @@ void xuLyDatLichHLV(PhongGym& gym) {
     std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien: "));
     gym.hienThiDanhSachHLV();
     std::string maHLV = vietHoa(nhapChuoiKhongRong("Nhap ma HLV muon dat (vd: HLV01): "));
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay hien tai:");
     NgayThang ngayTap = nhapNgay("Nhap ngay tap:");
     std::cout << "Chon ca tap:\n"
               << "  1. Sang (07:00 - 09:00)\n"
@@ -111,7 +112,7 @@ void xuLyDatLichHLV(PhongGym& gym) {
                        : (chonCa == 2) ? "Chieu (14:00 - 16:00)"
                                        : "Toi (18:00 - 20:00)";
 
-    gym.datLichHLV(maHV, maHLV, ngayTap, caTap);
+    gym.datLichHLV(maHV, maHLV, ngayTap, caTap, ngayHienTai);
 }
 
 void xuLyBaoCaoDoanhThu(PhongGym& gym) {
