@@ -1,0 +1,1315 @@
+#include <iostream>
+#include <string>
+#include <memory>
+#include <cstddef>
+#include <vector>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <exception>
+
+// ===================== NgayThang.h =====================
+class NgayThang {
+private:
+    int ngay;
+    int thang;
+    int nam;
+
+    long long chuyenSangSoNgay() const;
+
+public:
+    NgayThang();
+    NgayThang(int d, int m, int y);
+
+    static bool laNamNhuan(int y);
+    static int soNgayTrongThang(int m, int y);
+    static bool hopLe(int d, int m, int y);
+
+    int getNgay() const { return ngay; }
+    int getThang() const { return thang; }
+    int getNam() const { return nam; }
+
+    NgayThang congNgay(int soNgay) const;
+    NgayThang congThang(int soThang) const;
+    std::string toString() const;
+
+    bool operator<(const NgayThang& other) const;
+    bool operator<=(const NgayThang& other) const;
+    bool operator==(const NgayThang& other) const;
+    long long operator-(const NgayThang& other) const;
+
+    friend std::ostream& operator<<(std::ostream& os, const NgayThang& nt);
+};
+
+// ===================== GoiTap.h =====================
+// Lop truu tuong goc (Muc 1)
+class GoiTap {
+protected:
+    std::string tenGoi;
+    double giaCoBan;
+
+public:
+    GoiTap(std::string ten, double giaCB);
+    virtual ~GoiTap() = default;
+
+    std::string getTenGoi() const { return tenGoi; }
+
+    virtual double giaGoi() const = 0;
+    virtual std::string quyenLoi() const = 0;
+    virtual bool choPhepDungDichVu(const std::string& dichVu) const = 0;
+    virtual NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const = 0;
+    virtual int soThangTichLuy() const = 0;
+    // Cap goi: 0=Theo buoi, 1=Thang, 2=Nam, 3=Nam VIP (dung khi gia han)
+    virtual int capDo() const = 0;
+
+    // Goi theo thoi han mac dinh khong gioi han buoi
+    virtual bool conBuoi() const { return true; }
+    virtual bool truMotBuoi() { return true; }
+    virtual int getSoBuoiConLai() const { return -1; }
+    virtual void datSoBuoiConLai(int /*soBuoi*/) {}
+};
+
+// Muc 2: GoiThang -> GoiTap
+class GoiThang : public GoiTap {
+protected:
+    int soThang;
+
+public:
+    explicit GoiThang(int soThang);
+
+    int getSoThang() const { return soThang; }
+
+    double giaGoi() const override;
+    std::string quyenLoi() const override;
+    bool choPhepDungDichVu(const std::string& dichVu) const override;
+    NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const override;
+    int soThangTichLuy() const override { return soThang; }    
+    int capDo() const override { return 1; }
+
+protected:
+    GoiThang(std::string ten, double giaCB, int soThang);
+};
+
+// Muc 3: GoiNam -> GoiThang
+class GoiNam : public GoiThang {
+protected:
+    int soNam;
+
+public:
+    explicit GoiNam(int soNam = 1);
+    int capDo() const override { return 2; }
+
+    double giaGoi() const override;
+    std::string quyenLoi() const override;
+    bool choPhepDungDichVu(const std::string& dichVu) const override;
+
+protected:
+    GoiNam(std::string ten, double giaCB, int soNam);
+};
+
+// Muc 4: GoiNamVIP -> GoiNam
+class GoiNamVIP : public GoiNam {
+private:
+    std::string maTuRieng;
+
+public:
+    GoiNamVIP(int soNam, std::string maTu);    
+    int capDo() const override { return 3; }
+
+    std::string getMaTuRieng() const { return maTuRieng; }
+
+    double giaGoi() const override;
+    std::string quyenLoi() const override;
+    bool choPhepDungDichVu(const std::string& dichVu) const override;
+};
+
+// Nhanh rieng: GoiTheoBuoi -> GoiTap
+class GoiTheoBuoi : public GoiTap {
+private:
+    int tongSoBuoi;
+    int soBuoiConLai;
+    int hanSuDungNgay;
+
+public:
+    explicit GoiTheoBuoi(int soBuoi, int hanNgay = 60);
+
+    double giaGoi() const override;
+    std::string quyenLoi() const override;
+    bool choPhepDungDichVu(const std::string& dichVu) const override;
+    NgayThang tinhNgayHetHan(const NgayThang& ngayBatDau) const override;
+    int soThangTichLuy() const override { return 0; }    
+    int capDo() const override { return 0; }
+
+    bool conBuoi() const override { return soBuoiConLai > 0; }
+    bool truMotBuoi() override;
+    int getSoBuoiConLai() const override { return soBuoiConLai; }
+    void datSoBuoiConLai(int soBuoi) override;
+};
+
+// ===================== GoiFactory.h =====================
+class GoiFactory {
+public:
+    // loaiGoi: 1=GoiThang, 2=GoiNam, 3=GoiNamVIP, 4=GoiTheoBuoi
+    static std::unique_ptr<GoiTap> taoGoi(int loaiGoi, int thamSo,
+                                          const std::string& maTu = "");
+};
+
+// ===================== HoiVien.h =====================
+// Muc 1: HoiVien (truu tuong)
+class HoiVien {
+protected:
+    std::string maHV;
+    std::string hoTen;
+    std::string sdt;
+    bool laSinhVien;
+    int soThangTichLuy;
+    std::unique_ptr<GoiTap> goiHienTai;
+    NgayThang ngayHetHan;
+
+public:
+    HoiVien(std::string ma, std::string ten, std::string soDT, bool isSV,
+            int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan);
+    virtual ~HoiVien() = default;
+
+    std::string getMaHV() const { return maHV; }
+    std::string getHoTen() const { return hoTen; }
+    std::string getSDT() const { return sdt; }
+    bool isSinhVien() const { return laSinhVien; }
+    int getSoThangTichLuy() const { return soThangTichLuy; }
+    const GoiTap* getGoiHienTai() const { return goiHienTai.get(); }
+    NgayThang getNgayHetHan() const { return ngayHetHan; }
+
+    void capNhatGoi(std::unique_ptr<GoiTap> goiMoi, const NgayThang& hetHanMoi);
+    std::unique_ptr<GoiTap> layQuyenSoHuuGoi();
+
+    bool conHanVaoNgay(const NgayThang& ngay) const;
+    long long soNgayConLai(const NgayThang& ngay) const;
+    bool conBuoiTap() const;
+    bool truMotBuoiTap();
+
+    virtual std::string loaiHoiVien() const = 0;
+    virtual double tiLeGiamThanThiet() const = 0;
+    virtual std::string quyenLoi() const = 0;
+    virtual bool choPhepDungDichVu(const std::string& dichVu) const;
+};
+
+// Muc 2: HoiVienThuong -> HoiVien
+class HoiVienThuong : public HoiVien {
+public:
+    HoiVienThuong(std::string ma, std::string ten, std::string soDT, bool isSV,
+                  int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan);
+
+    std::string loaiHoiVien() const override { return "Hoi vien thuong"; }
+    double tiLeGiamThanThiet() const override { return 0.0; }
+    std::string quyenLoi() const override;
+};
+
+// Muc 3: HoiVienThanThiet -> HoiVienThuong (tu 12 thang tich luy tro len)
+class HoiVienThanThiet : public HoiVienThuong {
+public:
+    HoiVienThanThiet(std::string ma, std::string ten, std::string soDT, bool isSV,
+                     int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan);
+
+    std::string loaiHoiVien() const override { return "Hoi vien than thiet"; }
+    double tiLeGiamThanThiet() const override { return 0.05; }
+    std::string quyenLoi() const override;
+    bool choPhepDungDichVu(const std::string& dichVu) const override;
+};
+
+// ===================== HuanLuyenVien.h =====================
+class HuanLuyenVien {
+private:
+    std::string maHLV;
+    std::string hoTen;
+    std::string chuyenMon;
+
+public:
+    HuanLuyenVien(std::string ma, std::string ten, std::string cm);
+
+    std::string getMaHLV() const { return maHLV; }
+    std::string getHoTen() const { return hoTen; }
+    std::string getChuyenMon() const { return chuyenMon; }
+};
+
+class LichTap {
+private:
+    std::string maHV;
+    std::string tenHV;
+    std::string maHLV;
+    std::string tenHLV;
+    NgayThang ngayTap;
+    std::string caTap;
+
+public:
+    LichTap(std::string mHV, std::string tHV, std::string mHLV,
+            std::string tHLV, NgayThang ngay, std::string ca);
+
+    std::string getMaHV() const { return maHV; }
+    std::string getMaHLV() const { return maHLV; }
+    NgayThang getNgayTap() const { return ngayTap; }
+    std::string getCaTap() const { return caTap; }
+    void hienThi() const;
+};
+
+// ===================== QuyTacGiamGia.h =====================
+// Mau thiet ke Strategy
+class QuyTacGiamGia {
+public:
+    virtual ~QuyTacGiamGia() = default;
+    virtual std::string tenQuyTac() const = 0;
+    virtual double tinhTienGiam(double giaGoc) const = 0;
+
+    // maKhuyenMai: 0=Khong giam, 1=Gia han som, 2=Gioi thieu ban, 3=Sinh vien
+    static std::unique_ptr<QuyTacGiamGia> taoQuyTac(int maKhuyenMai);
+};
+
+class KhongGiamGia : public QuyTacGiamGia {
+public:
+    std::string tenQuyTac() const override { return "Khong giam gia"; }
+    double tinhTienGiam(double giaGoc) const override;
+};
+
+class GiamGiaHanSom : public QuyTacGiamGia {
+public:
+    std::string tenQuyTac() const override { return "Gia han som (giam 10%)"; }
+    double tinhTienGiam(double giaGoc) const override;
+};
+
+class GiamGioiThieuBan : public QuyTacGiamGia {
+public:
+    std::string tenQuyTac() const override { return "Gioi thieu ban (giam 150.000 VND)"; }
+    double tinhTienGiam(double giaGoc) const override;
+};
+
+class GiamSinhVien : public QuyTacGiamGia {
+public:
+    std::string tenQuyTac() const override { return "Uu dai sinh vien (giam 15%)"; }
+    double tinhTienGiam(double giaGoc) const override;
+};
+
+// ===================== PhongGym.h =====================
+struct GiaoDichDoanhThu {
+    std::string maHV;
+    std::string tenHV;
+    std::string tenGoi;
+    NgayThang ngayGiaoDich;
+    double soTienThu;
+};
+
+class PhongGym {
+private:
+    std::vector<std::unique_ptr<HoiVien>> dsHoiVien;
+    std::vector<HuanLuyenVien> dsHLV;
+    std::vector<LichTap> dsLichTap;
+    std::vector<GiaoDichDoanhThu> dsDoanhThu;
+    std::unique_ptr<QuyTacGiamGia> chienLuocGiamGia;
+
+    int timChiSoHoiVien(const std::string& maHV) const;
+    const HuanLuyenVien* timHLV(const std::string& maHLV) const;
+    void kiemTraVaNangHangThanThiet(std::size_t index);
+    void khoiTaoDuLieuMau();
+
+public:
+    PhongGym();
+
+    void setChienLuocGiamGia(std::unique_ptr<QuyTacGiamGia> strategy);
+
+    // 6 nghiep vu chinh theo de bai
+    void dangKyHoiVien(const std::string& maHV, const std::string& hoTen,
+                       const std::string& sdt, bool laSV, const NgayThang& ngayDK,
+                       int loaiGoi, int thamSoGoi, const std::string& maTu,
+                       int maKhuyenMai);
+
+    void giaHanGoi(const std::string& maHV, const NgayThang& ngayGiaHan,
+                   int loaiGoi, int thamSoGoi, const std::string& maTu,
+                   int maKhuyenMai);
+
+    void kiemTraVaoCong(const std::string& maHV, const NgayThang& ngayHienTai,
+                        const std::string& dichVuSuDung);
+
+    void datLichHLV(const std::string& maHV, const std::string& maHLV,
+                    const NgayThang& ngayTap, const std::string& caTap,
+                    const NgayThang& ngayHienTai);
+
+    void baoCaoDoanhThu() const;
+    void danhSachSapHetHan(const NgayThang& ngayHienTai, int nguongNgay = 7) const;
+
+    void hienThiDanhSachHLV() const;
+    void hienThiDanhSachHoiVien() const;
+};
+
+// ===================== TienIch.h =====================
+std::string catKhoangTrang(const std::string& s);
+std::string nhapChuoiKhongRong(const std::string& thongBao);
+int nhapSoNguyen(const std::string& thongBao, int minVal, int maxVal);
+bool nhapCoKhong(const std::string& thongBao);
+NgayThang nhapNgay(const std::string& thongBao);
+
+// ===================== NgayThang.cpp =====================
+NgayThang::NgayThang() : ngay(1), thang(1), nam(2026) {}
+
+NgayThang::NgayThang(int d, int m, int y) : ngay(d), thang(m), nam(y) {
+    if (!hopLe(d, m, y)) {
+        throw std::invalid_argument("Ngay thang khong hop le!");
+    }
+}
+
+bool NgayThang::laNamNhuan(int y) {
+    return (y % 400 == 0) || (y % 4 == 0 && y % 100 != 0);
+}
+
+int NgayThang::soNgayTrongThang(int m, int y) {
+    static const int ngayThang[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m < 1 || m > 12) return 0;
+    if (m == 2 && laNamNhuan(y)) return 29;
+    return ngayThang[m];
+}
+
+bool NgayThang::hopLe(int d, int m, int y) {
+    if (y < 1900 || y > 2100) return false;
+    int maxD = soNgayTrongThang(m, y);
+    return maxD > 0 && d >= 1 && d <= maxD;
+}
+
+// Chuyen ngay duong lich sang Julian Day Number (chinh xac moi nam nhuan)
+long long NgayThang::chuyenSangSoNgay() const {
+    int a = (14 - thang) / 12;
+    int y = nam + 4800 - a;
+    int m = thang + 12 * a - 3;
+    return ngay + (153LL * m + 2) / 5 + 365LL * y + y / 4 - y / 100 + y / 400 - 32045;
+}
+
+NgayThang NgayThang::congNgay(int soNgay) const {
+    if (soNgay < 0) {
+        throw std::invalid_argument("So ngay cong phai >= 0!");
+    }
+    int d = ngay + soNgay;
+    int m = thang;
+    int y = nam;
+    while (d > soNgayTrongThang(m, y)) {
+        d -= soNgayTrongThang(m, y);
+        m++;
+        if (m > 12) {
+            m = 1;
+            y++;
+        }
+    }
+    return NgayThang(d, m, y);
+}
+
+NgayThang NgayThang::congThang(int soThang) const {
+    if (soThang < 0) {
+        throw std::invalid_argument("So thang cong phai >= 0!");
+    }
+    int tongThang = (thang - 1) + soThang;
+    int y = nam + tongThang / 12;
+    int m = (tongThang % 12) + 1;
+    int maxD = soNgayTrongThang(m, y);
+    int d = (ngay > maxD) ? maxD : ngay;
+    return NgayThang(d, m, y);
+}
+
+std::string NgayThang::toString() const {
+    std::ostringstream oss;
+    oss << std::setfill('0') << std::setw(2) << ngay << "/"
+        << std::setw(2) << thang << "/" << nam;
+    return oss.str();
+}
+
+bool NgayThang::operator<(const NgayThang& other) const {
+    return chuyenSangSoNgay() < other.chuyenSangSoNgay();
+}
+
+bool NgayThang::operator<=(const NgayThang& other) const {
+    return chuyenSangSoNgay() <= other.chuyenSangSoNgay();
+}
+
+bool NgayThang::operator==(const NgayThang& other) const {
+    return ngay == other.ngay && thang == other.thang && nam == other.nam;
+}
+
+long long NgayThang::operator-(const NgayThang& other) const {
+    return chuyenSangSoNgay() - other.chuyenSangSoNgay();
+}
+
+std::ostream& operator<<(std::ostream& os, const NgayThang& nt) {
+    os << nt.toString();
+    return os;
+}
+
+// ===================== GoiTap.cpp =====================
+GoiTap::GoiTap(std::string ten, double giaCB)
+    : tenGoi(std::move(ten)), giaCoBan(giaCB) {}
+
+// --- GoiThang ---
+GoiThang::GoiThang(int soThang)
+    : GoiThang("Goi Thang (" + std::to_string(soThang) + " thang)", 400000.0, soThang) {}
+
+GoiThang::GoiThang(std::string ten, double giaCB, int soThang)
+    : GoiTap(std::move(ten), giaCB), soThang(soThang) {
+    if (soThang <= 0) {
+        throw std::invalid_argument("So thang phai lon hon 0!");
+    }
+}
+
+double GoiThang::giaGoi() const {
+    return giaCoBan * soThang;
+}
+
+std::string GoiThang::quyenLoi() const {
+    return "Khu vuc co ban (may tap, cardio)";
+}
+
+bool GoiThang::choPhepDungDichVu(const std::string& dichVu) const {
+    return dichVu == "CO_BAN";
+}
+
+NgayThang GoiThang::tinhNgayHetHan(const NgayThang& ngayBatDau) const {
+    return ngayBatDau.congThang(soThang);
+}
+
+// --- GoiNam ---
+GoiNam::GoiNam(int soNam)
+    : GoiNam("Goi Nam (" + std::to_string(soNam) + " nam)", 400000.0, soNam) {}
+
+GoiNam::GoiNam(std::string ten, double giaCB, int soNam)
+    : GoiThang(std::move(ten), giaCB, soNam * 12), soNam(soNam) {
+    if (soNam <= 0) {
+        throw std::invalid_argument("So nam phai lon hon 0!");
+    }
+}
+
+double GoiNam::giaGoi() const {
+    // Giam 25% so voi mua le tung thang -> 3.600.000 VND / nam
+    return GoiThang::giaGoi() * 0.75;
+}
+
+std::string GoiNam::quyenLoi() const {
+    return GoiThang::quyenLoi() + " + Xong hoi";
+}
+
+bool GoiNam::choPhepDungDichVu(const std::string& dichVu) const {
+    return GoiThang::choPhepDungDichVu(dichVu) || dichVu == "XONG_HOI";
+}
+
+// --- GoiNamVIP ---
+GoiNamVIP::GoiNamVIP(int soNam, std::string maTu)
+    : GoiNam("Goi Nam VIP (" + std::to_string(soNam) + " nam)", 400000.0, soNam),
+      maTuRieng(std::move(maTu)) {
+    if (maTuRieng.empty()) {
+        throw std::invalid_argument("Goi Nam VIP bat buoc nhap ma tu rieng!");
+    }
+}
+
+double GoiNamVIP::giaGoi() const {
+    // Cong 2.400.000 VND / nam cho HLV ca nhan va tu rieng -> 6.000.000 VND / nam
+    return GoiNam::giaGoi() + 2400000.0 * soNam;
+}
+
+std::string GoiNamVIP::quyenLoi() const {
+    return GoiNam::quyenLoi() + " + HLV ca nhan + Tu rieng (" + maTuRieng + ")";
+}
+
+bool GoiNamVIP::choPhepDungDichVu(const std::string& dichVu) const {
+    return GoiNam::choPhepDungDichVu(dichVu) || dichVu == "HLV" || dichVu == "TU_RIENG";
+}
+
+// --- GoiTheoBuoi ---
+GoiTheoBuoi::GoiTheoBuoi(int soBuoi, int hanNgay)
+    : GoiTap("Goi Theo Buoi (" + std::to_string(soBuoi) + " buoi)", 60000.0),
+      tongSoBuoi(soBuoi), soBuoiConLai(soBuoi), hanSuDungNgay(hanNgay) {
+    if (soBuoi <= 0) {
+        throw std::invalid_argument("So buoi phai lon hon 0!");
+    }
+    if (hanNgay <= 0) {
+        throw std::invalid_argument("Han su dung ngay phai lon hon 0!");
+    }
+}
+
+double GoiTheoBuoi::giaGoi() const {
+    return giaCoBan * tongSoBuoi;
+}
+
+std::string GoiTheoBuoi::quyenLoi() const {
+    return "Khu vuc co ban (con " + std::to_string(soBuoiConLai) + "/"
+         + std::to_string(tongSoBuoi) + " buoi)";
+}
+
+bool GoiTheoBuoi::choPhepDungDichVu(const std::string& dichVu) const {
+    return dichVu == "CO_BAN";
+}
+
+NgayThang GoiTheoBuoi::tinhNgayHetHan(const NgayThang& ngayBatDau) const {
+    return ngayBatDau.congNgay(hanSuDungNgay);
+}
+
+bool GoiTheoBuoi::truMotBuoi() {
+    if (soBuoiConLai <= 0) return false;
+    soBuoiConLai--;
+    return true;
+}
+
+void GoiTheoBuoi::datSoBuoiConLai(int soBuoi) {
+    if (soBuoi < 0 || soBuoi > tongSoBuoi) {
+        throw std::invalid_argument("So buoi con lai khong hop le!");
+    }
+    soBuoiConLai = soBuoi;
+}
+
+// ===================== GoiFactory.cpp =====================
+std::unique_ptr<GoiTap> GoiFactory::taoGoi(int loaiGoi, int thamSo,
+                                           const std::string& maTu) {
+    switch (loaiGoi) {
+        case 1:
+            return std::make_unique<GoiThang>(thamSo);
+        case 2:
+            return std::make_unique<GoiNam>(thamSo);
+        case 3:
+            return std::make_unique<GoiNamVIP>(thamSo, maTu);
+        case 4:
+            return std::make_unique<GoiTheoBuoi>(thamSo);
+        default:
+            throw std::invalid_argument("Loai goi tap khong hop le (chon 1-4)!");
+    }
+}
+
+// ===================== HoiVien.cpp =====================
+HoiVien::HoiVien(std::string ma, std::string ten, std::string soDT, bool isSV,
+                 int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan)
+    : maHV(std::move(ma)), hoTen(std::move(ten)), sdt(std::move(soDT)),
+      laSinhVien(isSV), soThangTichLuy(thangTichLuy),
+      goiHienTai(std::move(goi)), ngayHetHan(hetHan) {}
+
+void HoiVien::capNhatGoi(std::unique_ptr<GoiTap> goiMoi, const NgayThang& hetHanMoi) {
+    if (goiMoi) {
+        soThangTichLuy += goiMoi->soThangTichLuy();
+    }
+    goiHienTai = std::move(goiMoi);
+    ngayHetHan = hetHanMoi;
+}
+
+std::unique_ptr<GoiTap> HoiVien::layQuyenSoHuuGoi() {
+    return std::move(goiHienTai);
+}
+
+bool HoiVien::conHanVaoNgay(const NgayThang& ngay) const {
+    return ngay <= ngayHetHan;
+}
+
+long long HoiVien::soNgayConLai(const NgayThang& ngay) const {
+    return ngayHetHan - ngay;
+}
+
+bool HoiVien::conBuoiTap() const {
+    return goiHienTai && goiHienTai->conBuoi();
+}
+
+bool HoiVien::truMotBuoiTap() {
+    return goiHienTai && goiHienTai->truMotBuoi();
+}
+
+bool HoiVien::choPhepDungDichVu(const std::string& dichVu) const {
+    return goiHienTai && goiHienTai->choPhepDungDichVu(dichVu);
+}
+
+// --- HoiVienThuong ---
+HoiVienThuong::HoiVienThuong(std::string ma, std::string ten, std::string soDT, bool isSV,
+                             int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan)
+    : HoiVien(std::move(ma), std::move(ten), std::move(soDT), isSV,
+              thangTichLuy, std::move(goi), hetHan) {}
+
+std::string HoiVienThuong::quyenLoi() const {
+    std::string qlGoi = goiHienTai ? goiHienTai->quyenLoi() : "Chua co goi";
+    return "Uu dai co ban | " + qlGoi;
+}
+
+// --- HoiVienThanThiet ---
+HoiVienThanThiet::HoiVienThanThiet(std::string ma, std::string ten, std::string soDT, bool isSV,
+                                   int thangTichLuy, std::unique_ptr<GoiTap> goi, NgayThang hetHan)
+    : HoiVienThuong(std::move(ma), std::move(ten), std::move(soDT), isSV,
+                    thangTichLuy, std::move(goi), hetHan) {}
+
+std::string HoiVienThanThiet::quyenLoi() const {
+    std::string qlGoi = goiHienTai ? goiHienTai->quyenLoi() : "Chua co goi";
+    return "Giam them 5% gia goi + Mien phi xong hoi | " + qlGoi;
+}
+
+bool HoiVienThanThiet::choPhepDungDichVu(const std::string& dichVu) const {
+    if (dichVu == "XONG_HOI") return true;
+    return HoiVienThuong::choPhepDungDichVu(dichVu);
+}
+
+// ===================== HuanLuyenVien.cpp =====================
+HuanLuyenVien::HuanLuyenVien(std::string ma, std::string ten, std::string cm)
+    : maHLV(std::move(ma)), hoTen(std::move(ten)), chuyenMon(std::move(cm)) {}
+
+LichTap::LichTap(std::string mHV, std::string tHV, std::string mHLV,
+                 std::string tHLV, NgayThang ngay, std::string ca)
+    : maHV(std::move(mHV)), tenHV(std::move(tHV)), maHLV(std::move(mHLV)),
+      tenHLV(std::move(tHLV)), ngayTap(ngay), caTap(std::move(ca)) {}
+
+void LichTap::hienThi() const {
+    std::cout << "  - Ngay: " << ngayTap << " | Ca: " << caTap
+              << " | HLV: " << tenHLV << " (" << maHLV << ")"
+              << " | Hoi vien: " << tenHV << " (" << maHV << ")\n";
+}
+
+// ===================== QuyTacGiamGia.cpp =====================
+std::unique_ptr<QuyTacGiamGia> QuyTacGiamGia::taoQuyTac(int maKhuyenMai) {
+    switch (maKhuyenMai) {
+        case 0: return std::make_unique<KhongGiamGia>();
+        case 1: return std::make_unique<GiamGiaHanSom>();
+        case 2: return std::make_unique<GiamGioiThieuBan>();
+        case 3: return std::make_unique<GiamSinhVien>();
+        default:
+            throw std::invalid_argument("Ma khuyen mai khong hop le (chon 0-3)!");
+    }
+}
+
+double KhongGiamGia::tinhTienGiam(double /*giaGoc*/) const {
+    return 0.0;
+}
+
+double GiamGiaHanSom::tinhTienGiam(double giaGoc) const {
+    return giaGoc * 0.10;
+}
+
+double GiamGioiThieuBan::tinhTienGiam(double giaGoc) const {
+    return std::min(150000.0, giaGoc);
+}
+
+double GiamSinhVien::tinhTienGiam(double giaGoc) const {
+    return giaGoc * 0.15;
+}
+
+// ===================== PhongGym.cpp =====================
+PhongGym::PhongGym()
+    : chienLuocGiamGia(std::make_unique<KhongGiamGia>()) {
+    khoiTaoDuLieuMau();
+}
+
+void PhongGym::khoiTaoDuLieuMau() {
+    // 3 huan luyen vien mau
+    dsHLV.emplace_back("HLV01", "Nguyen Van Minh", "The hinh");
+    dsHLV.emplace_back("HLV02", "Tran Thi Lan", "Yoga");
+    dsHLV.emplace_back("HLV03", "Le Hoang Nam", "Cardio & Giam can");
+
+    // 4 hoi vien mau tinh theo moc ngay 20/12/2026
+    // HV01: Sap het han (con 5 ngay)
+    auto goi1 = GoiFactory::taoGoi(1, 1);
+    double gia1 = goi1->giaGoi();
+    NgayThang dk1(25, 11, 2026);
+    dsHoiVien.push_back(std::make_unique<HoiVienThuong>(
+        "HV01", "Nguyen An", "0901112223", true,
+        goi1->soThangTichLuy(), std::move(goi1), dk1.congThang(1)));
+    dsDoanhThu.push_back({"HV01", "Nguyen An", "Goi Thang (1 thang)", dk1, gia1});
+
+    // HV02: Hoi vien than thiet + Goi Nam VIP (co HLV & tu rieng)
+    auto goi2 = GoiFactory::taoGoi(3, 1, "T01");
+    double gia2 = goi2->giaGoi();
+    NgayThang dk2(1, 3, 2026);
+    dsHoiVien.push_back(std::make_unique<HoiVienThanThiet>(
+        "HV02", "Tran Binh", "0904445556", false,
+        12, std::move(goi2), dk2.congThang(12)));
+    dsDoanhThu.push_back({"HV02", "Tran Binh", "Goi Nam VIP (1 nam)", dk2, gia2});
+
+    // HV03: Goi theo buoi con 1 buoi (de kiem thu bien)
+    auto goi3 = GoiFactory::taoGoi(4, 10);
+    double gia3 = goi3->giaGoi();
+    goi3->datSoBuoiConLai(1);
+    NgayThang dk3(1, 11, 2026);
+    dsHoiVien.push_back(std::make_unique<HoiVienThuong>(
+        "HV03", "Le Chi", "0907778889", false,
+        0, std::move(goi3), dk3.congNgay(60)));
+    dsDoanhThu.push_back({"HV03", "Le Chi", "Goi Theo Buoi (10 buoi)", dk3, gia3});
+
+    // HV04: Da het han (de kiem thu chan vao cong)
+    auto goi4 = GoiFactory::taoGoi(2, 1);
+    double gia4 = goi4->giaGoi();
+    NgayThang dk4(1, 12, 2025);
+    dsHoiVien.push_back(std::make_unique<HoiVienThanThiet>(
+        "HV04", "Pham Dung", "0912345678", false,
+        12, std::move(goi4), dk4.congThang(12)));
+    dsDoanhThu.push_back({"HV04", "Pham Dung", "Goi Nam (1 nam)", dk4, gia4});
+}
+
+void PhongGym::setChienLuocGiamGia(std::unique_ptr<QuyTacGiamGia> strategy) {
+    if (strategy) {
+        chienLuocGiamGia = std::move(strategy);
+    }
+}
+
+int PhongGym::timChiSoHoiVien(const std::string& maHV) const {
+    for (std::size_t i = 0; i < dsHoiVien.size(); ++i) {
+        if (dsHoiVien[i]->getMaHV() == maHV) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+const HuanLuyenVien* PhongGym::timHLV(const std::string& maHLV) const {
+    for (const auto& hlv : dsHLV) {
+        if (hlv.getMaHLV() == maHLV) {
+            return &hlv;
+        }
+    }
+    return nullptr;
+}
+
+void PhongGym::kiemTraVaNangHangThanThiet(std::size_t index) {
+    if (index >= dsHoiVien.size()) return;
+    HoiVien* hv = dsHoiVien[index].get();
+    // Khong dung dynamic_cast: kiem tra qua ham ao tiLeGiamThanThiet()
+    if (hv->getSoThangTichLuy() >= 12 && hv->tiLeGiamThanThiet() == 0.0) {
+        std::unique_ptr<GoiTap> goi = hv->layQuyenSoHuuGoi();
+        dsHoiVien[index] = std::make_unique<HoiVienThanThiet>(
+            hv->getMaHV(), hv->getHoTen(), hv->getSDT(), hv->isSinhVien(),
+            hv->getSoThangTichLuy(), std::move(goi), hv->getNgayHetHan());
+        std::cout << "  => [NANG HANG] " << dsHoiVien[index]->getHoTen()
+                  << " da dat >= 12 thang, len Hoi vien than thiet!\n";
+    }
+}
+
+void PhongGym::dangKyHoiVien(const std::string& maHV, const std::string& hoTen,
+                             const std::string& sdt, bool laSV, const NgayThang& ngayDK,
+                             int loaiGoi, int thamSoGoi, const std::string& maTu,
+                             int maKhuyenMai) {
+    if (timChiSoHoiVien(maHV) != -1) {
+        throw std::invalid_argument("Ma hoi vien '" + maHV + "' da ton tai!");
+    }
+    if (maKhuyenMai == 1) {
+        throw std::invalid_argument("Dang ky moi khong duoc ap dung giam gia gia han som!");
+    }
+    if (maKhuyenMai == 3 && !laSV) {
+        throw std::invalid_argument("Hoi vien khong phai sinh vien, khong ap dung uu dai SV!");
+    }
+
+    auto goi = GoiFactory::taoGoi(loaiGoi, thamSoGoi, maTu);
+    setChienLuocGiamGia(QuyTacGiamGia::taoQuyTac(maKhuyenMai));
+
+    double giaGoc = goi->giaGoi();
+    double tienGiam = chienLuocGiamGia->tinhTienGiam(giaGoc);
+    double thanhTien = giaGoc - tienGiam;
+    if (thanhTien < 0) thanhTien = 0;
+
+    NgayThang hetHan = goi->tinhNgayHetHan(ngayDK);
+    std::string tenGoi = goi->getTenGoi();
+    int thangMoi = goi->soThangTichLuy();
+
+    dsHoiVien.push_back(std::make_unique<HoiVienThuong>(
+        maHV, hoTen, sdt, laSV, thangMoi, std::move(goi), hetHan));
+    std::size_t idx = dsHoiVien.size() - 1;
+    kiemTraVaNangHangThanThiet(idx);
+
+    dsDoanhThu.push_back({maHV, hoTen, tenGoi, ngayDK, thanhTien});
+
+    std::cout << "\n[THANH CONG] Da dang ky hoi vien " << hoTen << " (" << maHV << ")\n"
+              << "  - Goi tap   : " << tenGoi << "\n"
+              << "  - Hang HV   : " << dsHoiVien[idx]->loaiHoiVien() << "\n"
+              << "  - Khuyen mai: " << chienLuocGiamGia->tenQuyTac() << "\n"
+              << "  - Gia goc   : " << std::fixed << std::setprecision(0) << giaGoc << " VND\n"
+              << "  - Giam gia  : " << tienGiam << " VND\n"
+              << "  - Thanh tien: " << thanhTien << " VND\n"
+              << "  - Het han   : " << hetHan << "\n";
+}
+
+void PhongGym::giaHanGoi(const std::string& maHV, const NgayThang& ngayGiaHan,
+                         int loaiGoi, int thamSoGoi, const std::string& maTu,
+                         int maKhuyenMai) {
+    int idx = timChiSoHoiVien(maHV);
+    if (idx == -1) {
+        throw std::invalid_argument("Khong tim thay ma hoi vien '" + maHV + "'!");
+    }
+    HoiVien* hv = dsHoiVien[static_cast<std::size_t>(idx)].get();
+
+    bool duocGiaHanSom = (ngayGiaHan < hv->getNgayHetHan());
+    if (maKhuyenMai == 1 && !duocGiaHanSom) {
+        throw std::invalid_argument("Da het han/dung ngay het han, khong duoc ap dung giam gia han som!");
+    }
+    if (maKhuyenMai == 3 && !hv->isSinhVien()) {
+        throw std::invalid_argument("Hoi vien khong phai sinh vien, khong ap dung uu dai SV!");
+    }
+
+    auto goiMoi = GoiFactory::taoGoi(loaiGoi, thamSoGoi, maTu);
+    setChienLuocGiamGia(QuyTacGiamGia::taoQuyTac(maKhuyenMai));
+    // Goi cu con dung duoc thi khong cho thay bang goi lam mat quyen loi da mua
+    const GoiTap* goiCu = hv->getGoiHienTai();
+    bool goiCuConDung = goiCu != nullptr && hv->conHanVaoNgay(ngayGiaHan) && goiCu->conBuoi();
+    if (goiCuConDung && goiMoi->capDo() < goiCu->capDo()) {
+        throw std::runtime_error(goiCu->getTenGoi() + " con han den " +
+                                 hv->getNgayHetHan().toString() +
+                                 ", khong the doi sang goi thap hon. Hay gia han sau ngay nay!");
+    }
+    if (goiCuConDung && goiCu->capDo() == 0 && goiMoi->capDo() == 0) {
+        throw std::runtime_error("Con " + std::to_string(goiCu->getSoBuoiConLai()) +
+                                 " buoi chua dung, hay dung het roi mua them!");
+    }
+    int soBuoiBiHuy = (goiCuConDung && goiCu->capDo() == 0) ? goiCu->getSoBuoiConLai() : 0;
+    double giaGoc = goiMoi->giaGoi();
+    double giamStrategy = chienLuocGiamGia->tinhTienGiam(giaGoc);
+    double giamThanThiet = giaGoc * hv->tiLeGiamThanThiet();
+    double thanhTien = giaGoc - giamStrategy - giamThanThiet;
+    if (thanhTien < 0) thanhTien = 0;
+
+    // Neu goi cu theo thoi han va con han thi cong tiep tu ngay het han cu
+    bool congNoiTiep = hv->conHanVaoNgay(ngayGiaHan) &&
+                       hv->getGoiHienTai() != nullptr &&
+                       hv->getGoiHienTai()->getSoBuoiConLai() < 0 &&
+                       goiMoi->getSoBuoiConLai() < 0;
+    NgayThang ngayBatDau = congNoiTiep ? hv->getNgayHetHan() : ngayGiaHan;
+    NgayThang hetHanMoi = goiMoi->tinhNgayHetHan(ngayBatDau);
+    std::string tenGoi = goiMoi->getTenGoi();
+
+    hv->capNhatGoi(std::move(goiMoi), hetHanMoi);
+    kiemTraVaNangHangThanThiet(static_cast<std::size_t>(idx));
+
+    HoiVien* hvSau = dsHoiVien[static_cast<std::size_t>(idx)].get();
+    dsDoanhThu.push_back({hvSau->getMaHV(), hvSau->getHoTen(), tenGoi, ngayGiaHan, thanhTien});
+
+    std::cout << "\n[THANH CONG] Da gia han cho " << hvSau->getHoTen() << " (" << maHV << ")\n"
+              << "  - Goi moi        : " << tenGoi << "\n"
+              << "  - Hang HV        : " << hvSau->loaiHoiVien() << "\n"
+              << "  - Gia goc        : " << std::fixed << std::setprecision(0) << giaGoc << " VND\n"
+              << "  - Giam khuyen mai: " << giamStrategy << " VND ("
+              << chienLuocGiamGia->tenQuyTac() << ")\n"
+              << "  - Giam than thiet: " << giamThanThiet << " VND\n"
+              << "  - Thanh tien     : " << thanhTien << " VND\n"
+              << "  - Het han moi    : " << hetHanMoi << "\n";
+    if (soBuoiBiHuy > 0) {
+        std::cout << "  - Luu y          : " << soBuoiBiHuy
+                  << " buoi chua dung cua goi cu khong duoc bao luu\n";
+    }
+}
+
+void PhongGym::kiemTraVaoCong(const std::string& maHV, const NgayThang& ngayHienTai,
+                              const std::string& dichVuSuDung) {
+    int idx = timChiSoHoiVien(maHV);
+    if (idx == -1) {
+        throw std::invalid_argument("Khong tim thay ma hoi vien '" + maHV + "'!");
+    }
+    HoiVien* hv = dsHoiVien[static_cast<std::size_t>(idx)].get();
+
+    if (!hv->conHanVaoNgay(ngayHienTai)) {
+        throw std::runtime_error("Tu choi vao cong: Goi cua " + hv->getHoTen() +
+                                 " da het han ngay " + hv->getNgayHetHan().toString() + "!");
+    }
+    if (!hv->choPhepDungDichVu(dichVuSuDung)) {
+        throw std::runtime_error("Tu choi vao cong: Goi/hang cua " + hv->getHoTen() +
+                                 " khong bao gom dich vu '" + dichVuSuDung + "'!");
+    }
+    if (!hv->conBuoiTap()) {
+        throw std::runtime_error("Tu choi vao cong: Goi theo buoi cua " + hv->getHoTen() +
+                                 " da het so buoi!");
+    }
+    hv->truMotBuoiTap();
+
+    std::cout << "\n[MO CONG] Chao mung " << hv->getHoTen()
+              << " (" << hv->loaiHoiVien() << ")!\n"
+              << "  - Dich vu : " << dichVuSuDung << "\n"
+              << "  - Quyen loi: " << hv->quyenLoi() << "\n"
+              << "  - Het han : " << hv->getNgayHetHan()
+              << " (con " << hv->soNgayConLai(ngayHienTai) << " ngay)\n";
+    if (hv->getGoiHienTai() && hv->getGoiHienTai()->getSoBuoiConLai() >= 0) {
+        std::cout << "  - So buoi con lai sau luot nay: "
+                  << hv->getGoiHienTai()->getSoBuoiConLai() << " buoi\n";
+    }
+}
+
+void PhongGym::datLichHLV(const std::string& maHV, const std::string& maHLV,
+                          const NgayThang& ngayTap, const std::string& caTap,
+                          const NgayThang& ngayHienTai) {
+    if (ngayTap < ngayHienTai) {
+        throw std::invalid_argument("Khong the dat lich cho ngay da qua (" +
+                                    ngayTap.toString() + ")!");
+    }
+    int idx = timChiSoHoiVien(maHV);
+    if (idx == -1) {
+        throw std::invalid_argument("Khong tim thay ma hoi vien '" + maHV + "'!");
+    }
+    HoiVien* hv = dsHoiVien[static_cast<std::size_t>(idx)].get();
+
+    if (!hv->conHanVaoNgay(ngayTap)) {
+        throw std::runtime_error("Goi cua hoi vien het han truoc ngay tap (" +
+                                 hv->getNgayHetHan().toString() + ")!");
+    }
+    if (!hv->choPhepDungDichVu("HLV")) {
+        throw std::runtime_error("Chi goi Nam VIP moi duoc dat lich huan luyen vien ca nhan!");
+    }
+
+    const HuanLuyenVien* hlv = timHLV(maHLV);
+    if (!hlv) {
+        throw std::invalid_argument("Khong tim thay ma HLV '" + maHLV + "'!");
+    }
+
+    for (const auto& lich : dsLichTap) {
+        if (lich.getMaHLV() == maHLV && lich.getNgayTap() == ngayTap &&
+            lich.getCaTap() == caTap) {
+            throw std::runtime_error("HLV " + hlv->getHoTen() +
+                                     " da kin lich vao ngay " + ngayTap.toString() +
+                                     " ca " + caTap + "!");
+        }
+        if (lich.getMaHV() == maHV && lich.getNgayTap() == ngayTap &&
+            lich.getCaTap() == caTap) {
+            throw std::runtime_error("Hoi vien da co lich tap khac trong cung ngay/ca nay!");
+        }
+    }
+
+    dsLichTap.emplace_back(hv->getMaHV(), hv->getHoTen(), hlv->getMaHLV(),
+                           hlv->getHoTen(), ngayTap, caTap);
+    std::cout << "\n[THANH CONG] Da dat lich HLV:\n";
+    dsLichTap.back().hienThi();
+}
+
+void PhongGym::baoCaoDoanhThu() const {
+    double tong = 0.0;
+    std::cout << "\n=== BAO CAO DOANH THU ===\n";
+    if (dsDoanhThu.empty()) {
+        std::cout << "Chua co giao dich nao.\n";
+        return;
+    }
+    std::cout << std::fixed << std::setprecision(0);
+    for (std::size_t i = 0; i < dsDoanhThu.size(); ++i) {
+        const auto& gd = dsDoanhThu[i];
+        tong += gd.soTienThu;
+        std::cout << i + 1 << ". " << gd.ngayGiaoDich
+                  << " | " << gd.maHV << " - " << gd.tenHV
+                  << " | " << gd.tenGoi
+                  << " | " << gd.soTienThu << " VND\n";
+    }
+    std::cout << "-------------------------\n"
+              << "Tong so giao dich: " << dsDoanhThu.size() << "\n"
+              << "Tong doanh thu   : " << tong << " VND\n";
+}
+
+void PhongGym::danhSachSapHetHan(const NgayThang& ngayHienTai, int nguongNgay) const {
+    if (nguongNgay < 0) {
+        throw std::invalid_argument("Nguong so ngay phai >= 0!");
+    }
+    std::cout << "\n=== HOI VIEN SAP HET HAN (trong " << nguongNgay
+              << " ngay tu " << ngayHienTai << ") ===\n";
+    int dem = 0;
+    for (const auto& hv : dsHoiVien) {
+        long long conLai = hv->soNgayConLai(ngayHienTai);
+        if (conLai >= 0 && conLai <= nguongNgay) {
+            dem++;
+            std::cout << dem << ". " << hv->getMaHV() << " - " << hv->getHoTen()
+                      << " | SDT: " << hv->getSDT()
+                      << " | Het han: " << hv->getNgayHetHan()
+                      << " (con " << conLai << " ngay)\n";
+        }
+    }
+    if (dem == 0) {
+        std::cout << "Khong co hoi vien nao sap het han trong nguong nay.\n";
+    }
+}
+
+void PhongGym::hienThiDanhSachHLV() const {
+    std::cout << "\n--- Danh sach huan luyen vien ---\n";
+    for (const auto& hlv : dsHLV) {
+        std::cout << "  " << hlv.getMaHLV() << " - " << hlv.getHoTen()
+                  << " (" << hlv.getChuyenMon() << ")\n";
+    }
+}
+
+void PhongGym::hienThiDanhSachHoiVien() const {
+    std::cout << "\n--- Danh sach hoi vien hien co ---\n";
+    for (const auto& hv : dsHoiVien) {
+        std::string tenGoi = hv->getGoiHienTai() ? hv->getGoiHienTai()->getTenGoi() : "Chua co";
+        std::cout << "  " << hv->getMaHV() << " - " << hv->getHoTen()
+                  << " | " << hv->loaiHoiVien()
+                  << " | " << tenGoi
+                  << " | Het han: " << hv->getNgayHetHan() << "\n";
+    }
+}
+
+// ===================== TienIch.cpp =====================
+namespace {
+
+bool laNamNhuan(int nam) {
+    return (nam % 4 == 0 && nam % 100 != 0) || (nam % 400 == 0);
+}
+
+int soNgayTrongThang(int thang, int nam) {
+    switch (thang) {
+        case 1: case 3: case 5: case 7: case 8: case 10: case 12:
+            return 31;
+        case 4: case 6: case 9: case 11:
+            return 30;
+        case 2:
+            return laNamNhuan(nam) ? 29 : 28;
+        default:
+            return 0;
+    }
+}
+
+std::string vietHoaChuoi(std::string s) {
+    for (char& c : s) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return s;
+}
+
+} // namespace
+
+std::string catKhoangTrang(const std::string& s) {
+    std::size_t batDau = 0;
+    while (batDau < s.size() &&
+           std::isspace(static_cast<unsigned char>(s[batDau]))) {
+        ++batDau;
+    }
+    std::size_t ketThuc = s.size();
+    while (ketThuc > batDau &&
+           std::isspace(static_cast<unsigned char>(s[ketThuc - 1]))) {
+        --ketThuc;
+    }
+    return s.substr(batDau, ketThuc - batDau);
+}
+
+std::string nhapChuoiKhongRong(const std::string& thongBao) {
+    while (true) {
+        std::cout << thongBao;
+        std::string dong;
+        if (!std::getline(std::cin, dong)) {
+            std::cout << "\nKet thuc luong nhap.\n";
+            std::exit(0);
+        }
+        dong = catKhoangTrang(dong);
+        if (!dong.empty()) {
+            return dong;
+        }
+        std::cout << "  [!] Khong duoc de trong. Vui long nhap lai!\n";
+    }
+}
+
+int nhapSoNguyen(const std::string& thongBao, int minVal, int maxVal) {
+    while (true) {
+        std::cout << thongBao;
+        std::string dong;
+        if (!std::getline(std::cin, dong)) {
+            std::cout << "\nKet thuc luong nhap.\n";
+            std::exit(0);
+        }
+        dong = catKhoangTrang(dong);
+        if (dong.empty()) {
+            std::cout << "  [!] Du lieu rong. Vui long nhap so trong khoang ["
+                      << minVal << ".." << maxVal << "]!\n";
+            continue;
+        }
+        try {
+            std::size_t viTri = 0;
+            int giaTri = std::stoi(dong, &viTri);
+            if (viTri != dong.size()) {
+                std::cout << "  [!] Nhap sai dinh dang so (co ky tu la). Vui long nhap lai!\n";
+                continue;
+            }
+            if (giaTri < minVal || giaTri > maxVal) {
+                std::cout << "  [!] Gia tri ngoai pham vi [" << minVal
+                          << ".." << maxVal << "]. Nhap lai!\n";
+                continue;
+            }
+            return giaTri;
+        } catch (const std::exception&) {
+            std::cout << "  [!] Vui long nhap mot so nguyen hop le!\n";
+        }
+    }
+}
+
+bool nhapCoKhong(const std::string& thongBao) {
+    while (true) {
+        std::string traLoi = vietHoaChuoi(nhapChuoiKhongRong(thongBao));
+        if (traLoi == "Y" || traLoi == "YES" || traLoi == "CO" || traLoi == "1") {
+            return true;
+        }
+        if (traLoi == "N" || traLoi == "NO" || traLoi == "KHONG" || traLoi == "0") {
+            return false;
+        }
+        std::cout << "  [!] Vui long nhap Y/N (hoac 1/0)!\n";
+    }
+}
+
+NgayThang nhapNgay(const std::string& thongBao) {
+    std::cout << thongBao << "\n";
+    while (true) {
+        int d = nhapSoNguyen("  + Ngay (1-31): ", 1, 31);
+        int m = nhapSoNguyen("  + Thang (1-12): ", 1, 12);
+        int y = nhapSoNguyen("  + Nam (2000-2100): ", 2000, 2100);
+        if (d > soNgayTrongThang(m, y)) {
+            std::cout << "  [!] Ngay " << d << "/" << m << "/" << y
+                      << " khong ton tai tren lich. Vui long nhap lai ngay!\n";
+            continue;
+        }
+        try {
+            return NgayThang(d, m, y);
+        } catch (const std::exception& e) {
+            std::cout << "  [!] " << e.what() << " Vui long nhap lai ngay!\n";
+        }
+    }
+}
+
+// ===================== main.cpp =====================
+namespace {
+
+std::string vietHoa(std::string s) {
+    for (char& c : s) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    return s;
+}
+
+void chonThongTinGoiVaKM(int& loaiGoi, int& thamSo, std::string& maTu, int& maKM) {
+    std::cout << "Chon loai goi tap:\n"
+              << "  1. Goi Thang (400.000 VND/thang)\n"
+              << "  2. Goi Nam (3.600.000 VND/nam - giam 25% + Xong hoi)\n"
+              << "  3. Goi Nam VIP (6.000.000 VND/nam - Goi Nam + HLV + Tu rieng)\n"
+              << "  4. Goi Theo Buoi (60.000 VND/buoi, han 60 ngay)\n";
+    loaiGoi = nhapSoNguyen("Nhap loai goi (1-4): ", 1, 4);
+
+    thamSo = 1;
+    maTu.clear();
+    if (loaiGoi == 1) {
+        thamSo = nhapSoNguyen("Nhap so thang dang ky (1-11): ", 1, 11);
+    } else if (loaiGoi == 2) {
+        thamSo = nhapSoNguyen("Nhap so nam dang ky (1-5): ", 1, 5);
+    } else if (loaiGoi == 3) {
+        thamSo = nhapSoNguyen("Nhap so nam dang ky (1-5): ", 1, 5);
+        maTu = vietHoa(nhapChuoiKhongRong("Nhap ma tu do rieng cap cho VIP (vd: T02): "));
+    } else if (loaiGoi == 4) {
+        thamSo = nhapSoNguyen("Nhap so buoi mua (1-50): ", 1, 50);
+    }
+
+    std::cout << "Chon chuong trinh khuyen mai:\n"
+              << "  0. Khong ap dung\n"
+              << "  1. Gia han som (giam 10% - chi khi gia han truoc ngay het han)\n"
+              << "  2. Gioi thieu ban (giam 150.000 VND)\n"
+              << "  3. Uu dai sinh vien (giam 15% - chi danh cho sinh vien)\n";
+    maKM = nhapSoNguyen("Nhap ma khuyen mai (0-3): ", 0, 3);
+}
+
+void xuLyDangKy(PhongGym& gym) {
+    std::cout << "\n--- 1. DANG KY HOI VIEN VA GOI TAP ---\n";
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien (vd: HV05): "));
+    std::string hoTen = nhapChuoiKhongRong("Nhap ho ten hoi vien: ");
+    std::string sdt = nhapChuoiKhongRong("Nhap so dien thoai: ");
+    bool laSV = nhapCoKhong("La sinh vien? (Y/N): ");
+    NgayThang ngayDK = nhapNgay("Nhap ngay dang ky:");
+
+    int loaiGoi = 1;
+    int thamSo = 1;
+    int maKM = 0;
+    std::string maTu;
+    chonThongTinGoiVaKM(loaiGoi, thamSo, maTu, maKM);
+
+    gym.dangKyHoiVien(maHV, hoTen, sdt, laSV, ngayDK, loaiGoi, thamSo, maTu, maKM);
+}
+
+void xuLyGiaHan(PhongGym& gym) {
+    std::cout << "\n--- 2. GIA HAN GOI TAP ---\n";
+    gym.hienThiDanhSachHoiVien();
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien can gia han: "));
+    NgayThang ngayGH = nhapNgay("Nhap ngay thuc hien gia han:");
+
+    int loaiGoi = 1;
+    int thamSo = 1;
+    int maKM = 0;
+    std::string maTu;
+    chonThongTinGoiVaKM(loaiGoi, thamSo, maTu, maKM);
+
+    gym.giaHanGoi(maHV, ngayGH, loaiGoi, thamSo, maTu, maKM);
+}
+
+void xuLyVaoCong(PhongGym& gym) {
+    std::cout << "\n--- 3. KIEM TRA QUET THE VAO CONG ---\n";
+    gym.hienThiDanhSachHoiVien();
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Quet ma the hoi vien: "));
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay hien tai:");
+    std::cout << "Chon dich vu muon su dung:\n"
+              << "  1. CO_BAN (Khu vuc co ban: may tap, cardio)\n"
+              << "  2. XONG_HOI (Phong xong hoi)\n"
+              << "  3. HLV (Huan luyen vien ca nhan)\n"
+              << "  4. TU_RIENG (Tu do rieng VIP)\n";
+    int chonDV = nhapSoNguyen("Nhap dich vu (1-4): ", 1, 4);
+    std::string tenDV = (chonDV == 1) ? "CO_BAN"
+                       : (chonDV == 2) ? "XONG_HOI"
+                       : (chonDV == 3) ? "HLV"
+                                       : "TU_RIENG";
+
+    gym.kiemTraVaoCong(maHV, ngayHienTai, tenDV);
+}
+
+void xuLyDatLichHLV(PhongGym& gym) {
+    std::cout << "\n--- 4. DAT LICH HUAN LUYEN VIEN CA NHAN ---\n";
+    gym.hienThiDanhSachHoiVien();
+    std::string maHV = vietHoa(nhapChuoiKhongRong("Nhap ma hoi vien: "));
+    gym.hienThiDanhSachHLV();
+    std::string maHLV = vietHoa(nhapChuoiKhongRong("Nhap ma HLV muon dat (vd: HLV01): "));
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay hien tai:");
+    NgayThang ngayTap = nhapNgay("Nhap ngay tap:");
+    std::cout << "Chon ca tap:\n"
+              << "  1. Sang (07:00 - 09:00)\n"
+              << "  2. Chieu (14:00 - 16:00)\n"
+              << "  3. Toi (18:00 - 20:00)\n";
+    int chonCa = nhapSoNguyen("Nhap ca tap (1-3): ", 1, 3);
+    std::string caTap = (chonCa == 1) ? "Sang (07:00 - 09:00)"
+                       : (chonCa == 2) ? "Chieu (14:00 - 16:00)"
+                                       : "Toi (18:00 - 20:00)";
+
+    gym.datLichHLV(maHV, maHLV, ngayTap, caTap, ngayHienTai);
+}
+
+void xuLyBaoCaoDoanhThu(PhongGym& gym) {
+    gym.baoCaoDoanhThu();
+}
+
+void xuLyHoiVienSapHetHan(PhongGym& gym) {
+    std::cout << "\n--- 6. DANH SACH HOI VIEN SAP HET HAN ---\n";
+    NgayThang ngayHienTai = nhapNgay("Nhap ngay kiem tra hien tai:");
+    int nguong = nhapSoNguyen("So ngay canh bao truoc (1-60, goi y 7): ", 1, 60);
+    gym.danhSachSapHetHan(ngayHienTai, nguong);
+}
+
+void inMenu() {
+    std::cout << "\n========================================\n"
+              << "   QUAN LY PHONG GYM & GOI HOI VIEN\n"
+              << "========================================\n"
+              << "  1. Dang ky hoi vien moi\n"
+              << "  2. Gia han goi tap\n"
+              << "  3. Kiem tra quet the vao cong\n"
+              << "  4. Dat lich HLV ca nhan\n"
+              << "  5. Bao cao doanh thu\n"
+              << "  6. Danh sach hoi vien sap het han\n"
+              << "  0. Thoat\n"
+              << "========================================\n";
+}
+
+} // namespace
+
+int main() {
+    PhongGym gym;
+
+    while (true) {
+        inMenu();
+        int chon = nhapSoNguyen("Chon chuc nang (0-6): ", 0, 6);
+        try {
+            switch (chon) {
+                case 1: xuLyDangKy(gym); break;
+                case 2: xuLyGiaHan(gym); break;
+                case 3: xuLyVaoCong(gym); break;
+                case 4: xuLyDatLichHLV(gym); break;
+                case 5: xuLyBaoCaoDoanhThu(gym); break;
+                case 6: xuLyHoiVienSapHetHan(gym); break;
+                case 0:
+                    std::cout << "Da thoat chuong trinh.\n";
+                    return 0;
+                default:
+                    break;
+            }
+        } catch (const std::exception& e) {
+            std::cout << "\n[LOI] " << e.what() << "\n";
+        }
+    }
+}
